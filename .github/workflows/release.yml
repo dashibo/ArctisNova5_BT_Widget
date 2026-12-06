@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Version from tag
+        id: version
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v') -replace '[-+].*$', ''
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Build (framework-dependent, small)
+        run: >
+          dotnet publish SteelSeriesIndicator.csproj -c Release -r win-x64 --self-contained false
+          -p:PublishSingleFile=true -p:DebugType=none
+          -p:Version=${{ steps.version.outputs.version }}
+          -o out/fd
+
+      - name: Build (self-contained, standalone)
+        run: >
+          dotnet publish SteelSeriesIndicator.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none
+          -p:Version=${{ steps.version.outputs.version }}
+          -o out/sc
+
+      - name: Collect assets and checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item out/fd/SteelSeriesIndicator.exe dist/SteelSeriesIndicator.exe
+          Copy-Item out/sc/SteelSeriesIndicator.exe dist/SteelSeriesIndicator-standalone.exe
+          $lines = foreach ($f in Get-ChildItem dist -Filter *.exe) {
+            $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($f.Name)" | Out-File -Encoding ascii -NoNewline "dist/$($f.Name).sha256"
+            "$h  $($f.Name)"
+          }
+          $lines -join "`n" | Out-File -Encoding ascii -NoNewline dist/SHA256SUMS.txt
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: >
+          gh release create "${{ github.ref_name }}"
+          dist/SteelSeriesIndicator.exe dist/SteelSeriesIndicator.exe.sha256
+          dist/SteelSeriesIndicator-standalone.exe dist/SteelSeriesIndicator-standalone.exe.sha256
+          dist/SHA256SUMS.txt
+          --title "Arctis Nova 5 Widget ${{ steps.version.outputs.version }}"
+          --notes-file .github/release-notes.md

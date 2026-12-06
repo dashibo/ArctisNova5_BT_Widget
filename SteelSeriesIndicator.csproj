@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>SteelSeriesIndicator</AssemblyName>
+    <RootNamespace>SteelSeriesIndicator</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>SteelSeries Indicator</Product>
+    <Description>Akkuanzeige für SteelSeries Arctis Nova 5 in der Taskleiste</Description>
+    <Version>1.0.0</Version>
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+    <!-- leichtgewichtig: kein Server-/Concurrent-GC, kleiner Speicherbedarf -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="Exists('app.ico')">
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
+
+</Project>
