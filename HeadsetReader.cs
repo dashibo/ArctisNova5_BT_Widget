@@ -4,15 +4,15 @@ using static SteelSeriesIndicator.Native;
 
 namespace SteelSeriesIndicator;
 
-/// <summary>Momentaufnahme des Headset-Zustands.</summary>
+/// <summary>Snapshot of the headset state.</summary>
 internal sealed class HeadsetStatus
 {
-    public bool DongleFound;     // USB-Basisstation (2,4 GHz) angesteckt
-    public bool Wireless;        // Headset per 2,4 GHz mit dem Dongle verbunden
-    public bool Bluetooth;       // Headset per Bluetooth mit diesem PC verbunden
-    public int Battery = -1;     // 0..100, -1 = unbekannt
+    public bool DongleFound;     // USB base station (2.4 GHz) plugged in
+    public bool Wireless;        // headset connected to the dongle via 2.4 GHz
+    public bool Bluetooth;       // headset connected to this PC via Bluetooth
+    public int Battery = -1;     // 0..100, -1 = unknown
     public bool Charging;
-    public string Raw = "";      // Rohdaten der Statusantwort (Diagnose)
+    public string Raw = "";      // raw bytes of the status response (diagnostics)
     public DateTime Time = DateTime.Now;
 
     public bool HasBattery => Battery >= 0;
@@ -22,9 +22,9 @@ internal sealed class HeadsetStatus
 }
 
 /// <summary>
-/// Liest den Akkustand über die USB-Basisstation (HID-Interface 3, Usage Page 0xFFC0).
-/// Protokoll (vgl. HeadsetControl): Request 0x00 0xB0, Antwort: [1]=0xB0, [2]=0x02 → Headset offline,
-/// [4]=Akku in %, [5]=0x01 → lädt.  (Indizes inkl. Report-ID an Position 0.)
+/// Reads the battery level through the USB base station (HID interface 3, usage page 0xFFC0).
+/// Protocol (cf. HeadsetControl): request 0x00 0xB0, response: [1]=0xB0, [2]=0x02 → headset offline,
+/// [4]=battery in %, [5]=0x01 → charging.  (Indices include the report ID at position 0.)
 /// </summary>
 internal static class HeadsetReader
 {
@@ -123,7 +123,7 @@ internal static class HeadsetReader
             o[1] = 0xB0;
             fs.WriteAsync(o, 0, o.Length, cts.Token).GetAwaiter().GetResult();
             var buf = new byte[Math.Max(inLen, 8)];
-            // Andere Programme (z. B. SteelSeries GG) können parallel Reports auslösen – auf unsere Antwort warten.
+            // Other programs (e.g. SteelSeries GG) may trigger reports in parallel – wait for our response.
             for (int i = 0; i < 12; i++)
             {
                 int n = fs.ReadAsync(buf, 0, buf.Length, cts.Token).GetAwaiter().GetResult();
@@ -137,14 +137,14 @@ internal static class HeadsetReader
 }
 
 /// <summary>
-/// Best effort: Ist das Headset per Bluetooth direkt mit diesem PC gekoppelt und verbunden?
-/// Liest die Windows-Geräteeigenschaften (Verbunden-Status und Bluetooth-Akkustand).
+/// Best effort: is the headset paired and connected directly to this PC via Bluetooth?
+/// Reads the Windows device properties (connection state and Bluetooth battery level).
 /// </summary>
 internal static class BluetoothProbe
 {
     static DEVPROPKEY NameKey = new("b725f130-47ef-101a-a5f1-02608c9ebac0", 10);       // DEVPKEY_NAME
     static DEVPROPKEY ConnectedKey = new("83da6326-97a6-4088-9453-a1923f573b29", 15);  // DEVPKEY_Device_IsConnected
-    static DEVPROPKEY BatteryKey = new("104ea319-6ee2-4701-bd47-8ddbf425bbe5", 2);     // Bluetooth-Akkustand
+    static DEVPROPKEY BatteryKey = new("104ea319-6ee2-4701-bd47-8ddbf425bbe5", 2);     // Bluetooth battery level
 
     public static (bool connected, int battery) Query()
     {

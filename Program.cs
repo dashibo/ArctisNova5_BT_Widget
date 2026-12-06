@@ -5,7 +5,7 @@ internal static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        // Hilfsfunktion für den Build: App-Icon erzeugen
+        // Build helper: generate the app icon
         if (args.Length == 2 && args[0] == "--export-icon")
         {
             Renderer.SaveIco(args[1], 16, 20, 24, 32, 40, 48, 64, 256);

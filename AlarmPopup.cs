@@ -3,7 +3,7 @@ using System.Drawing.Text;
 
 namespace SteelSeriesIndicator;
 
-/// <summary>Warn-Popup unten rechts (über der Taskleiste): „Headset aufladen“.</summary>
+/// <summary>Warning popup at the bottom right (above the taskbar): "Charge your headset".</summary>
 internal sealed class AlarmPopup : Form
 {
     public event Action Snoozed;
@@ -51,8 +51,8 @@ internal sealed class AlarmPopup : Form
         }
     }
 
-    // Warnfarbe; liegt die Alarmschwelle noch im grünen Bereich, trotzdem Orange zeigen
-    Color Accent => settings.Scheme != ColorScheme.Verlauf && !Theme.Warning(battery, settings)
+    // Warning color; if the alert threshold is still in the green range, show orange anyway
+    Color Accent => settings.Scheme != ColorScheme.Gradient && !Theme.Warning(battery, settings)
         ? Theme.Orange(dark)
         : Theme.Level(battery, false, settings, dark);
 
@@ -106,10 +106,10 @@ internal sealed class AlarmPopup : Form
         var accent = Accent;
         float m = 18 * k;
 
-        // Akzentstreifen links
+        // accent stripe on the left
         using (var ab = new SolidBrush(accent)) g.FillRectangle(ab, 0, 0, 4 * k, Height);
 
-        // großes Akku-Symbol
+        // large battery icon
         var body = new RectangleF(m + 2 * k, 24 * k, 40 * k, 20 * k);
         Renderer.DrawBattery(g, body, 1.6f * k, battery, accent, Theme.Text(dark), false, dark);
 

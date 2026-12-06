@@ -3,7 +3,7 @@ using System.Drawing.Drawing2D;
 
 namespace SteelSeriesIndicator;
 
-/// <summary>Flacher, abgerundeter Button im Windows-11-Stil.</summary>
+/// <summary>Flat, rounded button in Windows 11 style.</summary>
 internal sealed class PillButton : Control
 {
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)] public Color Fill { get; set; } = Color.FromArgb(55, 55, 55);
@@ -45,7 +45,7 @@ internal sealed class PillButton : Control
     }
 }
 
-/// <summary>„Unterstütze mich auf Ko-fi“-Button im Ko-fi-Stil (blau, Tasse mit Herz).</summary>
+/// <summary>"Support me on Ko-fi" button in Ko-fi style (blue, cup with heart).</summary>
 internal sealed class KofiButton : Control
 {
     static readonly Color Blue = Color.FromArgb(0x29, 0xAB, 0xE0), BlueHover = Color.FromArgb(0x45, 0xBA, 0xEA);
@@ -83,7 +83,7 @@ internal sealed class KofiButton : Control
     protected override void Dispose(bool disposing) { if (disposing) tip.Dispose(); base.Dispose(disposing); }
 }
 
-/// <summary>Kontextmenü-Farben für dunkles Theme.</summary>
+/// <summary>Context menu colors for the dark theme.</summary>
 internal sealed class DarkMenuColors : ProfessionalColorTable
 {
     static readonly Color Back = Color.FromArgb(0x2B, 0x2B, 0x2B), Hover = Color.FromArgb(0x3D, 0x3D, 0x3D), Line = Color.FromArgb(0x45, 0x45, 0x45);

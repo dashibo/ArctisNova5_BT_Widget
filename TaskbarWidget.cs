@@ -4,8 +4,8 @@ using static SteelSeriesIndicator.Native;
 namespace SteelSeriesIndicator;
 
 /// <summary>
-/// Transparentes Fenster, das als Child direkt in die Windows-Taskleiste (Shell_TrayWnd) eingebettet wird
-/// – links neben dem Infobereich. Klappt das Einbetten nicht, wird es als TopMost-Overlay über der Taskleiste angezeigt.
+/// Transparent window embedded as a child directly into the Windows taskbar (Shell_TrayWnd)
+/// – left of the notification area. If embedding fails, it is shown as a topmost overlay above the taskbar.
 /// </summary>
 internal sealed class TaskbarWidget : NativeWindow, IDisposable
 {
@@ -23,7 +23,7 @@ internal sealed class TaskbarWidget : NativeWindow, IDisposable
 
     public bool IsEmbedded => embedded;
 
-    /// <summary>Stellt sicher, dass das Widget existiert, in der aktuellen Taskleiste hängt und richtig sitzt.</summary>
+    /// <summary>Makes sure the widget exists, is attached to the current taskbar and positioned correctly.</summary>
     public void Ensure()
     {
         var tb = FindWindow("Shell_TrayWnd", null);
@@ -97,7 +97,7 @@ internal sealed class TaskbarWidget : NativeWindow, IDisposable
         var s = source().s;
         float k = Scale;
         int x, y = 0;
-        if (s.Side == WidgetSide.Rechts)
+        if (s.Side == WidgetSide.Right)
         {
             var tray = FindWindowEx(taskbar, IntPtr.Zero, "TrayNotifyWnd", null);
             int right = tray != IntPtr.Zero && GetWindowRect(tray, out var nr) && nr.Width > 0 ? nr.Left - tr.Left : tr.Width - (int)(220 * k);

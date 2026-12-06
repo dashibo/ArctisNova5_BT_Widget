@@ -10,7 +10,7 @@ internal sealed class SettingsForm : Form
 
     CheckBox cbWidget, cbTray, cbPulse, cbAlarm, cbSound, cbAuto;
     ComboBox cmbSide, cmbScheme, cmbLang;
-    const int W = 560;   // Inhaltsbreite
+    const int W = 560;   // content width
     NumericUpDown numOffset, numYellow, numOrange, numRed, numAlarm, numRepeat, numPoll;
     Label lblStatus, lblRaw, lblSchemeHint;
     FlowLayoutPanel rowThresholds;
@@ -44,14 +44,14 @@ internal sealed class SettingsForm : Form
         UpdateStatus(app.Status);
     }
 
-    // ------------------------------------------------------------------ Aufbau
+    // ------------------------------------------------------------------ Layout
 
     void Build()
     {
         var root = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty };
         Controls.Add(root);
 
-        // Kopf: Titel + Live-Status
+        // Header: title + live status
         var title = new Label { Text = "Arctis Nova 5", AutoSize = true, Font = new Font("Segoe UI Semibold", 15f), Margin = new Padding(0, 0, 0, 0) };
         lblStatus = new Label { AutoSize = true, ForeColor = sub, Margin = new Padding(1, 0, 0, 10) };
         root.Controls.Add(title);
@@ -62,7 +62,7 @@ internal sealed class SettingsForm : Form
         lblSchemeHint = new Label { AutoSize = true, ForeColor = sub, MaximumSize = new Size(W, 0), Margin = new Padding(1, 2, 0, 0) };
         root.Controls.Add(lblSchemeHint);
 
-        // Anzeige
+        // Display
         root.Controls.Add(Header(L.T("Anzeige", "Display")));
         cbWidget = Check(L.T("Widget in der Taskleiste anzeigen", "Show widget in the taskbar"));
         root.Controls.Add(cbWidget);
@@ -85,7 +85,7 @@ internal sealed class SettingsForm : Form
         cbPulse = Check(L.T("Bei kritischem Akkustand (Rot) die Anzeige pulsieren lassen", "Pulse the display when the battery is critical (red)"));
         root.Controls.Add(cbPulse);
 
-        // Ladewarnung
+        // Charge alert
         root.Controls.Add(Header(L.T("Ladewarnung", "Charge alert")));
         cbAlarm = Check(L.T("Popup-Warnung anzeigen, wenn der Akku", "Show a popup warning when the battery reaches"));
         numAlarm = Num(1, 99, 50);
@@ -99,7 +99,7 @@ internal sealed class SettingsForm : Form
         btnTest.Click += (_, _) => app.ShowAlarm(Read(), test: true);
         root.Controls.Add(Row(btnTest));
 
-        // Allgemein
+        // General
         root.Controls.Add(Header(L.T("Allgemein", "General")));
         numPoll = Num(5, 600, 60);
         root.Controls.Add(Row(Lbl(L.T("Akkustand abfragen alle", "Check battery every")), numPoll, Lbl(L.T("Sekunden", "seconds"))));
@@ -110,7 +110,7 @@ internal sealed class SettingsForm : Form
         lblRaw = new Label { AutoSize = true, ForeColor = sub, Font = new Font("Cascadia Mono", 8.25f), Margin = new Padding(1, 8, 0, 0) };
         root.Controls.Add(lblRaw);
 
-        // Fußleiste: Ko-fi links, Speichern/Abbrechen rechts
+        // Footer: Ko-fi on the left, Save/Cancel on the right
         var kofi = new KofiButton { Size = new Size(L.De ? 222 : 190, 34), Margin = new Padding(0, 3, 0, 0) };
         var btnSave = Button(L.T("Speichern", "Save"), 110, true);
         var btnCancel = Button(L.T("Abbrechen", "Cancel"), 110, false);
@@ -126,7 +126,7 @@ internal sealed class SettingsForm : Form
         footer.Controls.Add(btnSave, 3, 0);
         root.Controls.Add(footer);
 
-        // Live-Vorschau bei jeder Änderung
+        // live preview on every change
         foreach (var c in new Control[] { cmbScheme, numYellow, numOrange, numRed, cbPulse })
         {
             if (c is ComboBox cb) cb.SelectedIndexChanged += (_, _) => OnChanged();
@@ -139,12 +139,12 @@ internal sealed class SettingsForm : Form
 
     void OnChanged()
     {
-        rowThresholds.Visible = cmbScheme.SelectedIndex != (int)ColorScheme.Verlauf;
+        rowThresholds.Visible = cmbScheme.SelectedIndex != (int)ColorScheme.Gradient;
         lblSchemeHint.Text = cmbScheme.SelectedIndex switch
         {
-            (int)ColorScheme.Verlauf => L.T("Verlauf: Die Farbe wandert stufenlos von Grün (voll) über Gelb und Orange zu Rot (leer). Blau = lädt.",
+            (int)ColorScheme.Gradient => L.T("Verlauf: Die Farbe wandert stufenlos von Grün (voll) über Gelb und Orange zu Rot (leer). Blau = lädt.",
                                             "Gradient: the color shifts smoothly from green (full) through yellow and orange to red (empty). Blue = charging."),
-            (int)ColorScheme.Dezent => L.T("Dezent: Neutral weiß, solange alles gut ist – Gelb/Orange/Rot erst ab den Schwellen. Blau = lädt.",
+            (int)ColorScheme.Subtle => L.T("Dezent: Neutral weiß, solange alles gut ist – Gelb/Orange/Rot erst ab den Schwellen. Blau = lädt.",
                                            "Subtle: neutral white while all is well – yellow/orange/red only past the thresholds. Blue = charging."),
             _ => L.T("Ampel: Grün, solange alles gut ist – dann Gelb und Rot (optional Orange dazwischen). Blau = lädt.",
                      "Traffic light: green while all is well – then yellow and red (optional orange in between). Blue = charging.")
@@ -152,7 +152,7 @@ internal sealed class SettingsForm : Form
         preview.Invalidate();
     }
 
-    // ------------------------------------------------------------------ Daten
+    // ------------------------------------------------------------------ Data
 
     void LoadFrom(Settings s)
     {
@@ -202,7 +202,7 @@ internal sealed class SettingsForm : Form
         bool langChanged = Read().Language != app.Settings.Language;
         app.ApplySettings(Read());
         Close();
-        if (langChanged) app.ShowSettingsLater();   // in neuer Sprache wieder öffnen
+        if (langChanged) app.ShowSettingsLater();   // reopen in the new language
     }
 
     public void UpdateStatus(HeadsetStatus st)
@@ -216,7 +216,7 @@ internal sealed class SettingsForm : Form
         preview.Invalidate();
     }
 
-    // ------------------------------------------------------------------ Bausteine
+    // ------------------------------------------------------------------ Building blocks
 
     Label Header(string text) => new()
     {
@@ -275,9 +275,9 @@ internal sealed class SettingsForm : Form
         Native.UseDarkTitleBar(Handle, dark);
     }
 
-    // ------------------------------------------------------------------ Vorschau
+    // ------------------------------------------------------------------ Preview
 
-    /// <summary>Zeigt das Widget auf Taskleisten-Hintergrund: live + Beispiele 100/50/25/10 % und Laden.</summary>
+    /// <summary>Shows the widget on a taskbar background: live + samples 100/50/18/7 % and charging.</summary>
     sealed class PreviewPanel : Panel
     {
         readonly SettingsForm owner;

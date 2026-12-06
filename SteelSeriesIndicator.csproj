@@ -10,10 +10,10 @@
     <RootNamespace>SteelSeriesIndicator</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Product>SteelSeries Indicator</Product>
-    <Description>Akkuanzeige für SteelSeries Arctis Nova 5 in der Taskleiste</Description>
+    <Description>Taskbar battery indicator for the SteelSeries Arctis Nova 5</Description>
     <Version>1.0.0</Version>
     <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
-    <!-- leichtgewichtig: kein Server-/Concurrent-GC, kleiner Speicherbedarf -->
+    <!-- lightweight: no server/concurrent GC, small memory footprint -->
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>

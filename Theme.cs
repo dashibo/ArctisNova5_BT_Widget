@@ -2,7 +2,7 @@ using Microsoft.Win32;
 
 namespace SteelSeriesIndicator;
 
-/// <summary>Farben: Taskleisten-/App-Theme und Akkustand-Farbschemata.</summary>
+/// <summary>Colors: taskbar/app theme and battery color schemes.</summary>
 internal static class Theme
 {
     const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
@@ -18,7 +18,7 @@ internal static class Theme
 
     static Color C(int rgb) => Color.FromArgb(255, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
 
-    // Palette (Tailwind-inspiriert), je eine Variante für dunklen und hellen Hintergrund
+    // Palette (Tailwind-inspired), one variant each for dark and light backgrounds
     public static Color Green(bool dark) => dark ? C(0x4ADE80) : C(0x16A34A);
     public static Color Yellow(bool dark) => dark ? C(0xFACC15) : C(0xCA8A04);
     public static Color Orange(bool dark) => dark ? C(0xFB923C) : C(0xEA580C);
@@ -33,18 +33,18 @@ internal static class Theme
         if (charging) return Cyan(dark);
         switch (s.Scheme)
         {
-            case ColorScheme.Verlauf:
-                double t = Math.Clamp((pct - 5) / 85.0, 0, 1);          // ≤5 % rot … ≥90 % grün
+            case ColorScheme.Gradient:
+                double t = Math.Clamp((pct - 5) / 85.0, 0, 1);          // ≤5 % red … ≥90 % green
                 return Hsl(t * 135, dark ? 0.82 : 0.78, dark ? 0.62 : 0.40);
-            default: // Ampel; Dezent = Ampel, aber neutral statt grün
+            default: // TrafficLight; Subtle = TrafficLight, but neutral instead of green
                 if (pct < s.RedBelow) return Red(dark);
                 if (s.OrangeAt > 0 && pct <= s.OrangeAt) return Orange(dark);
                 if (pct <= s.YellowAt) return Yellow(dark);
-                return s.Scheme == ColorScheme.Dezent ? Text(dark) : Green(dark);
+                return s.Scheme == ColorScheme.Subtle ? Text(dark) : Green(dark);
         }
     }
 
-    /// <summary>Unterhalb der Warnschwellen (gelb/orange/rot) – Grün bzw. neutral ist „ok“.</summary>
+    /// <summary>Below the warning thresholds (yellow/orange/red) – green or neutral means "ok".</summary>
     public static bool Warning(int pct, Settings s) => pct < s.RedBelow || pct <= s.YellowAt || (s.OrangeAt > 0 && pct <= s.OrangeAt);
 
     public static bool Critical(HeadsetStatus st, Settings s) => st.HasBattery && !st.Charging && st.Battery < s.RedBelow;

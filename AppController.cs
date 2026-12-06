@@ -2,14 +2,14 @@ using Microsoft.Win32;
 
 namespace SteelSeriesIndicator;
 
-/// <summary>Hält alles zusammen: Abfrage, Tray, Taskleisten-Widget, Ladewarnung, Einstellungen.</summary>
+/// <summary>Ties everything together: polling, tray, taskbar widget, charge alert, settings.</summary>
 internal sealed class AppController : ApplicationContext
 {
     public Settings Settings { get; private set; } = Settings.Load();
     public HeadsetStatus Status { get; private set; } = new() { DongleFound = true, Time = DateTime.Now };
     public Icon AppIcon { get; } = Icon.ExtractAssociatedIcon(Environment.ProcessPath) ?? SystemIcons.Application;
 
-    readonly Control ui = new();                 // für Thread-Wechsel auf den UI-Thread
+    readonly Control ui = new();                 // for marshalling to the UI thread
     readonly NotifyIcon tray = new();
     readonly ContextMenuStrip menu = new();
     readonly ToolStripMenuItem miHeader;
@@ -56,7 +56,7 @@ internal sealed class AppController : ApplicationContext
         pollTimer = new System.Threading.Timer(_ => Poll(), null, 0, Settings.PollSeconds * 1000);
     }
 
-    // ------------------------------------------------------------------ Abfrage
+    // ------------------------------------------------------------------ Polling
 
     void PollNow() => ThreadPool.QueueUserWorkItem(_ => Poll());
 
@@ -80,7 +80,7 @@ internal sealed class AppController : ApplicationContext
         settingsForm?.UpdateStatus(st);
     }
 
-    // ------------------------------------------------------------------ Anzeige
+    // ------------------------------------------------------------------ Display
 
     void RefreshVisuals()
     {
@@ -136,7 +136,7 @@ internal sealed class AppController : ApplicationContext
         foreach (ToolStripItem i in menu.Items) i.Padding = new Padding(4, 3, 4, 3);
     }
 
-    // ------------------------------------------------------------------ Ladewarnung
+    // ------------------------------------------------------------------ Charge alert
 
     void CheckAlarm()
     {
@@ -144,7 +144,7 @@ internal sealed class AppController : ApplicationContext
         var s = Settings;
         if (!st.HasBattery) return;
 
-        // Laden oder wieder über der Schwelle (+ kleine Hysterese) → Alarm neu scharf schalten
+        // Charging or back above the threshold (+ small hysteresis) → re-arm the alert
         if (st.Charging || st.Battery > s.AlarmAt)
         {
             if (st.Charging || st.Battery >= s.AlarmAt + 3) { alarmArmed = true; nextReminder = DateTime.MaxValue; }
@@ -172,7 +172,7 @@ internal sealed class AppController : ApplicationContext
         popup.Popup();
     }
 
-    // ------------------------------------------------------------------ Einstellungen
+    // ------------------------------------------------------------------ Settings
 
     void ShowSettings()
     {
@@ -200,7 +200,7 @@ internal sealed class AppController : ApplicationContext
         RefreshVisuals();
     }
 
-    // ------------------------------------------------------------------ Systemereignisse
+    // ------------------------------------------------------------------ System events
 
     void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {

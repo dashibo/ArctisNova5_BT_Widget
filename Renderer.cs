@@ -4,7 +4,7 @@ using System.Drawing.Text;
 
 namespace SteelSeriesIndicator;
 
-/// <summary>Zeichnet Widget, Tray-Symbol und Akku-Grafik (GDI+, per-Pixel-Alpha).</summary>
+/// <summary>Draws the widget, tray icon and battery graphic (GDI+, per-pixel alpha).</summary>
 internal static class Renderer
 {
     static readonly HashSet<string> Installed =
@@ -45,7 +45,7 @@ internal static class Renderer
 
     // ------------------------------------------------------------------ Widget
 
-    /// <summary>Rendert das Taskleisten-Widget. k = DPI-Skalierung, height = Taskleistenhöhe in px.</summary>
+    /// <summary>Renders the taskbar widget. k = DPI scale, height = taskbar height in px.</summary>
     public static Bitmap Widget(HeadsetStatus st, Settings s, float k, int height, bool dark, bool hover, bool dim)
     {
         var fg = Theme.Text(dark);
@@ -75,7 +75,7 @@ internal static class Renderer
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
 
-        // fast unsichtbarer Hintergrund, damit die ganze Fläche klickbar ist
+        // almost invisible background so the whole area is clickable
         using (var hit = new SolidBrush(Color.FromArgb(1, 0, 0, 0))) g.FillRectangle(hit, 0, 0, w, height);
         if (hover)
         {
@@ -84,10 +84,10 @@ internal static class Renderer
         }
 
         float blockH = 31 * k, top = (height - blockH) / 2f;
-        float y1 = top + 8.5f * k;           // Mitte Zeile 1
-        float y2 = top + blockH - 6.5f * k;  // Mitte Zeile 2
+        float y1 = top + 8.5f * k;           // center of row 1
+        float y2 = top + blockH - 6.5f * k;  // center of row 2
 
-        // Zeile 1: Akku + Prozent
+        // Row 1: battery + percentage
         var body = new RectangleF(pad, y1 - 5.5f * k, 21 * k, 11 * k);
         DrawBattery(g, body, k, st.HasBattery ? st.Battery : -1, lvl, Color.FromArgb(st.HasBattery ? 210 : 110, fg), st.Charging, dark);
 
@@ -95,7 +95,7 @@ internal static class Renderer
         using (var nb = new SolidBrush(numColor))
             g.DrawString(pct, fNum, nb, pad + battW + gap, y1 - numSz.Height / 2f - 0.5f * k, Typo);
 
-        // Zeile 2: Verbindung
+        // Row 2: connection
         float ix = pad;
         using var subBrush = new SolidBrush(sub);
         if (st.Wireless) { DrawRadio(g, new PointF(ix + 5 * k, y2 + 2.5f * k), k, sub); ix += 11 * k; }
@@ -111,7 +111,7 @@ internal static class Renderer
         return bmp;
     }
 
-    /// <summary>Akku-Symbol: Gehäuse + Pol, Füllstand in Levelfarbe, optional Blitz.</summary>
+    /// <summary>Battery icon: body + terminal, fill in the level color, optional bolt.</summary>
     public static void DrawBattery(Graphics g, RectangleF body, float k, int pct, Color fill, Color outline, bool charging, bool dark)
     {
         float stroke = 1.25f * k * Math.Max(1f, body.Height / (11 * k) * 0.8f);
@@ -143,7 +143,7 @@ internal static class Renderer
         }
     }
 
-    /// <summary>Funk-Symbol (2,4 GHz): Punkt mit zwei Wellen.</summary>
+    /// <summary>Radio icon (2.4 GHz): dot with two waves.</summary>
     static void DrawRadio(Graphics g, PointF c, float k, Color col)
     {
         using var b = new SolidBrush(col);
@@ -187,7 +187,7 @@ internal static class Renderer
                 using (f)
                 using (var b = new SolidBrush(col))
                     g.DrawString(t, f, b, (size - sz.Width) / 2f, (size - sz.Height) / 2f - size * 0.06f, Typo);
-                // Füllbalken unten
+                // fill bar at the bottom
                 float bh = Math.Max(2, size / 9f);
                 using (var bg = new SolidBrush(Color.FromArgb(70, col))) g.FillRectangle(bg, 1, size - bh, size - 2, bh);
                 using (var fb = new SolidBrush(col)) g.FillRectangle(fb, 1, size - bh, (size - 2) * st.Battery / 100f, bh);
@@ -206,7 +206,7 @@ internal static class Renderer
         return icon;
     }
 
-    // ------------------------------------------------------------------ App-Icon (für die EXE)
+    // ------------------------------------------------------------------ App icon (for the EXE)
 
     public static Bitmap AppIcon(int size)
     {
@@ -245,13 +245,13 @@ internal static class Renderer
 
     // ------------------------------------------------------------------ Ko-fi-Logo
 
-    /// <summary>Ko-fi-Tasse: weiße Tasse mit Henkel und rotem Herz, in das Rechteck r eingepasst.</summary>
+    /// <summary>Ko-fi cup: white cup with handle and red heart, fitted into rectangle r.</summary>
     public static void DrawKofiCup(Graphics g, RectangleF r)
     {
-        float h = r.Height, w = h * 0.95f;                 // Tassenkörper
+        float h = r.Height, w = h * 0.95f;                 // cup body
         float x = r.X, y = r.Y + h * 0.08f, bh = h * 0.84f;
         using var white = new SolidBrush(Color.White);
-        using (var hp = new Pen(Color.White, h * 0.15f))   // Henkel
+        using (var hp = new Pen(Color.White, h * 0.15f))   // handle
             g.DrawEllipse(hp, x + w * 0.78f, y + bh * 0.16f, h * 0.42f, bh * 0.46f);
         using (var body = new GraphicsPath())
         {
@@ -263,7 +263,7 @@ internal static class Renderer
             body.CloseFigure();
             g.FillPath(white, body);
         }
-        float cx = x + w * 0.5f, cy = y + bh * 0.47f, s = bh * 0.62f;  // Herz
+        float cx = x + w * 0.5f, cy = y + bh * 0.47f, s = bh * 0.62f;  // heart
         using var heart = new GraphicsPath();
         heart.AddBezier(cx, cy + s * 0.38f, cx - s * 0.62f, cy - s * 0.02f, cx - s * 0.38f, cy - s * 0.58f, cx, cy - s * 0.24f);
         heart.AddBezier(cx, cy - s * 0.24f, cx + s * 0.38f, cy - s * 0.58f, cx + s * 0.62f, cy - s * 0.02f, cx, cy + s * 0.38f);
@@ -272,7 +272,7 @@ internal static class Renderer
         g.FillPath(red, heart);
     }
 
-    // ------------------------------------------------------------------ Helfer
+    // ------------------------------------------------------------------ Helpers
 
     public static GraphicsPath Rounded(RectangleF r, float rad)
     {

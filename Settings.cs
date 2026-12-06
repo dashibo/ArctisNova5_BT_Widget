@@ -4,30 +4,30 @@ using Microsoft.Win32;
 
 namespace SteelSeriesIndicator;
 
-internal enum ColorScheme { Ampel, Verlauf, Dezent }
-internal enum WidgetSide { Rechts, Links }
+internal enum ColorScheme { TrafficLight, Gradient, Subtle }
+internal enum WidgetSide { Right, Left }
 
 internal sealed class Settings
 {
-    // Anzeige
+    // Display
     public bool ShowWidget { get; set; } = true;
-    public WidgetSide Side { get; set; } = WidgetSide.Rechts;
+    public WidgetSide Side { get; set; } = WidgetSide.Right;
     public int Offset { get; set; } = 0;
     public bool ShowTray { get; set; } = true;
-    public ColorScheme Scheme { get; set; } = ColorScheme.Ampel;
-    // Schwellen „fällt auf …“: Gelb bei ≤ YellowAt, optional Orange bei ≤ OrangeAt (0 = aus), Rot unter RedBelow
+    public ColorScheme Scheme { get; set; } = ColorScheme.TrafficLight;
+    // "Drops to" thresholds: yellow at ≤ YellowAt, optional orange at ≤ OrangeAt (0 = off), red below RedBelow
     public int YellowAt { get; set; } = 20;
     public int OrangeAt { get; set; } = 0;
     public int RedBelow { get; set; } = 10;
     public bool PulseCritical { get; set; } = true;
 
-    // Ladewarnung
+    // Charge alert
     public bool AlarmEnabled { get; set; } = true;
     public int AlarmAt { get; set; } = 20;
     public bool AlarmSound { get; set; } = true;
     public int RepeatMinutes { get; set; } = 15;
 
-    // Allgemein
+    // General
     public int PollSeconds { get; set; } = 30;
     public UiLanguage Language { get; set; } = UiLanguage.Auto;
 
@@ -39,9 +39,18 @@ internal sealed class Settings
 
     public static Settings Load()
     {
-        try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new(); }
+        try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<Settings>(Migrate(File.ReadAllText(FilePath)), Json) ?? new(); }
         catch { }
         return new();
+    }
+
+    // Enum values were German in 1.0.0 – map them to the current names.
+    static string Migrate(string json)
+    {
+        foreach (var (o, n) in new[] { ("Ampel", "TrafficLight"), ("Verlauf", "Gradient"), ("Dezent", "Subtle"),
+                                       ("Rechts", "Right"), ("Links", "Left"), ("Deutsch", "German") })
+            json = json.Replace($"\"{o}\"", $"\"{n}\"");
+        return json;
     }
 
     public void Save()
