@@ -63,4 +63,4 @@ jobs:
           dist/SteelSeriesIndicator-standalone.exe dist/SteelSeriesIndicator-standalone.exe.sha256
           dist/SHA256SUMS.txt
           --title "Arctis Nova 5 Widget ${{ steps.version.outputs.version }}"
-          --notes-file .github/release-notes.md
+          --notes-file .github/release-notes.md --generate-notes
