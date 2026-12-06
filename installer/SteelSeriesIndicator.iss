@@ -1,8 +1,10 @@
 ﻿; Inno Setup script for SteelSeries Indicator (Arctis Nova 5 taskbar widget)
-; Build:  ISCC /DAppVersion=1.1.0 /DSourceExe=..\out\fd\SteelSeriesIndicator.exe installer\SteelSeriesIndicator.iss
+; Build:  ISCC /DAppVersion=1.2.0 /DSourceExe=..\out\fd\SteelSeriesIndicator.exe installer\SteelSeriesIndicator.iss
 ; Installs per user (no admin rights) to %LOCALAPPDATA%\Programs\SteelSeriesIndicator.
 ; Ships the small framework-dependent EXE (low memory use) and installs the .NET 10 Desktop Runtime
 ; from Microsoft only if it is missing (only that step asks for admin rights).
+; Updates: detects an installed version, skips the questions already answered, closes a running
+; instance cleanly (signal, then taskkill as fallback) and starts it again afterwards.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -12,13 +14,14 @@
 #endif
 #define AppName "SteelSeries Indicator"
 #define ExeName "SteelSeriesIndicator.exe"
+#define AppGuid "8F3C2A71-5B9E-4D6A-9C1E-7A2B4D6E8F10"
 #define RepoUrl "https://github.com/dashibo/ArctisNova5_BT_Widget"
 #define RuntimeUrl "https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe"
 #define RuntimeFile "windowsdesktop-runtime-win-x64.exe"
 
 [Setup]
 ; Same AppId as Updater.AppId in the app (keeps "Apps" in Windows settings in sync after self-updates)
-AppId={{8F3C2A71-5B9E-4D6A-9C1E-7A2B4D6E8F10}
+AppId={{{#AppGuid}}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
@@ -46,6 +49,7 @@ OutputDir=..\dist
 OutputBaseFilename=SteelSeriesIndicator-Setup
 Compression=lzma2/max
 SolidCompression=yes
+; the running app is closed by [Code] (CloseRunningApp), not by the Restart Manager
 CloseApplications=no
 
 [Languages]
@@ -65,6 +69,22 @@ en.RuntimeStatus=Installing the .NET 10 Desktop Runtime …
 de.RuntimeStatus=.NET 10 Desktop Runtime wird installiert …
 en.RuntimeFailed=The .NET 10 Desktop Runtime could not be installed (code %1).%nSteelSeries Indicator needs it to run. You can install it later from https://dotnet.microsoft.com/download/dotnet/10.0
 de.RuntimeFailed=Die .NET 10 Desktop Runtime konnte nicht installiert werden (Code %1).%nSteelSeries Indicator braucht sie zum Starten. Du kannst sie später von https://dotnet.microsoft.com/download/dotnet/10.0 installieren.
+en.UpdateTitle=Update SteelSeries Indicator
+de.UpdateTitle=SteelSeries Indicator aktualisieren
+en.UpdateDesc=Version %1 is installed and will be updated to %2.
+de.UpdateDesc=Version %1 ist installiert und wird auf %2 aktualisiert.
+en.ReinstallDesc=Version %1 is already installed and will be installed again.
+de.ReinstallDesc=Version %1 ist bereits installiert und wird erneut installiert.
+en.UpdateReady=Your settings are kept. If SteelSeries Indicator is running, it is closed and started again afterwards.
+de.UpdateReady=Deine Einstellungen bleiben erhalten. Läuft SteelSeries Indicator, wird es geschlossen und danach wieder gestartet.
+en.UpdateButton=&Update
+de.UpdateButton=&Aktualisieren
+en.MemoVersion=Version:
+de.MemoVersion=Version:
+en.ClosingApp=Closing SteelSeries Indicator …
+de.ClosingApp=SteelSeries Indicator wird geschlossen …
+en.Downgrade=A newer version (%1) of SteelSeries Indicator is already installed.%n%nInstall the older version %2 anyway?
+de.Downgrade=Eine neuere Version (%1) von SteelSeries Indicator ist bereits installiert.%n%nTrotzdem die ältere Version %2 installieren?
 
 [Tasks]
 Name: "autostart"; Description: "{cm:AutoStart}"; GroupDescription: "{cm:Options}"
@@ -82,10 +102,10 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#ExeName}"; Tasks: desktopic
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "SteelSeriesIndicator"; ValueData: """{app}\{#ExeName}"""; Tasks: autostart
 
 [Run]
-Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
-
-[UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/IM {#ExeName} /F"; Flags: runhidden; RunOnceId: "StopApp"
+; Update: the app was running before → start it again (also in silent mode, e.g. winget upgrade)
+Filename: "{app}\{#ExeName}"; Flags: nowait; Check: AppWasRunning
+; Fresh install: offer to start it on the last page
+Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Check: not AppWasRunning
 
 [UninstallDelete]
 ; left behind by the app's self-update
@@ -96,9 +116,111 @@ Type: dirifempty; Name: "{app}"
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppGuid}}_is1';
+  AppMutex = 'SteelSeriesIndicator.SingleInstance';   // held by the running app (Program.cs)
+  ExitEvent = 'SteelSeriesIndicator.Exit';            // set → the app exits cleanly (Program.cs)
+  EVENT_MODIFY_STATE = $0002;
 
 var
   DownloadPage: TDownloadWizardPage;
+  InstalledVersion: String;
+  WasRunning: Boolean;
+
+function OpenEvent(Access: Cardinal; Inherit: Integer; Name: String): THandle;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(Handle: THandle): Integer;
+  external 'SetEvent@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Integer;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+// ---------------------------------------------------------------- versions
+
+function NextVersionPart(var S: String): Integer;
+var
+  P: Integer;
+begin
+  P := Pos('.', S);
+  if P = 0 then
+  begin
+    Result := StrToIntDef(S, 0);
+    S := '';
+  end else
+  begin
+    Result := StrToIntDef(Copy(S, 1, P - 1), 0);
+    Delete(S, 1, P);
+  end;
+end;
+
+// < 0: A older than B, 0: same, > 0: A newer (major.minor.build)
+function CompareVersions(A, B: String): Integer;
+var
+  I, X, Y: Integer;
+begin
+  Result := 0;
+  for I := 1 to 3 do
+  begin
+    X := NextVersionPart(A);
+    Y := NextVersionPart(B);
+    if X <> Y then
+    begin
+      if X > Y then Result := 1 else Result := -1;
+      Exit;
+    end;
+  end;
+end;
+
+function IsUpdate: Boolean;
+begin
+  Result := InstalledVersion <> '';
+end;
+
+function AppWasRunning: Boolean;
+begin
+  Result := WasRunning;
+end;
+
+// ---------------------------------------------------------------- running app
+
+// Ask the app to exit (it removes its tray icon properly); kill it only if it does not react,
+// e.g. versions before 1.2.0 that do not know the signal.
+procedure CloseRunningApp;
+var
+  H: THandle;
+  I, Code: Integer;
+begin
+  if not CheckForMutexes(AppMutex) then Exit;
+  WasRunning := True;
+  H := OpenEvent(EVENT_MODIFY_STATE, 0, ExitEvent);
+  if H <> 0 then
+  begin
+    SetEvent(H);
+    CloseHandle(H);
+  end;
+  for I := 1 to 50 do
+  begin
+    if not CheckForMutexes(AppMutex) then Break;
+    Sleep(100);
+  end;
+  if CheckForMutexes(AppMutex) then
+  begin
+    Log('App did not exit on request, using taskkill');
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM {#ExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Sleep(500);
+  end;
+end;
+
+// ---------------------------------------------------------------- setup flow
+
+function InitializeSetup: Boolean;
+begin
+  Result := True;
+  if not RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', InstalledVersion) then
+    InstalledVersion := '';
+  Log('Installed version: "' + InstalledVersion + '", this setup: {#AppVersion}');
+  if IsUpdate and (CompareVersions(InstalledVersion, '{#AppVersion}') > 0) then
+    Result := SuppressibleMsgBox(FmtMessage(CustomMessage('Downgrade'), [InstalledVersion, '{#AppVersion}']),
+                                 mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
+end;
 
 function RuntimeInstalled: Boolean;
 var
@@ -116,6 +238,39 @@ end;
 procedure InitializeWizard;
 begin
   DownloadPage := CreateDownloadPage(CustomMessage('RuntimeTitle'), CustomMessage('RuntimeDesc'), nil);
+end;
+
+// Update: the tasks were chosen at the first install (UsePreviousTasks) – go straight to "Ready"
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = wpSelectTasks) and IsUpdate;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpReady) and IsUpdate then
+  begin
+    WizardForm.PageNameLabel.Caption := CustomMessage('UpdateTitle');
+    if CompareVersions(InstalledVersion, '{#AppVersion}') = 0 then
+      WizardForm.PageDescriptionLabel.Caption := FmtMessage(CustomMessage('ReinstallDesc'), ['{#AppVersion}'])
+    else
+      WizardForm.PageDescriptionLabel.Caption := FmtMessage(CustomMessage('UpdateDesc'), [InstalledVersion, '{#AppVersion}']);
+    WizardForm.ReadyLabel.Caption := CustomMessage('UpdateReady');
+    WizardForm.NextButton.Caption := CustomMessage('UpdateButton');
+  end;
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := '';
+  if IsUpdate then
+    if CompareVersions(InstalledVersion, '{#AppVersion}') = 0 then
+      Result := CustomMessage('MemoVersion') + NewLine + Space + '{#AppVersion}' + NewLine + NewLine
+    else
+      Result := CustomMessage('MemoVersion') + NewLine + Space + InstalledVersion + '  →  {#AppVersion}' + NewLine + NewLine;
+  if MemoDirInfo <> '' then Result := Result + MemoDirInfo + NewLine + NewLine;
+  if MemoTasksInfo <> '' then Result := Result + MemoTasksInfo;
 end;
 
 // Interactive setup: download the runtime (with progress) after "Install" was clicked
@@ -164,14 +319,12 @@ begin
     SuppressibleMsgBox(FmtMessage(CustomMessage('RuntimeFailed'), [IntToStr(Code)]), mbError, MB_OK, IDOK);
 end;
 
-// Stop a running instance (installed or portable) so the EXE can be replaced
-// and the freshly installed one is not blocked by the single-instance check.
+// Close a running instance (installed or portable) before files are replaced; it is
+// started again after the update ([Run], Check: AppWasRunning).
 function PrepareToInstall(var NeedsRestart: Boolean): String;
-var
-  Code: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM {#ExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  if Code = 0 then Sleep(500);
+  WizardForm.PreparingLabel.Caption := CustomMessage('ClosingApp');
+  CloseRunningApp;
   Result := '';
 end;
 
@@ -180,7 +333,15 @@ begin
   if (CurStep = ssInstall) and not RuntimeInstalled then InstallRuntime;
 end;
 
-// Remove the autostart entry on uninstall, but only if it points to this installation.
+// ---------------------------------------------------------------- uninstall
+
+function InitializeUninstall: Boolean;
+begin
+  CloseRunningApp;
+  Result := True;
+end;
+
+// Remove the autostart entry, but only if it points to this installation.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Value: String;

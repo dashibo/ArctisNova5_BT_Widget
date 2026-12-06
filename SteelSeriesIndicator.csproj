@@ -11,7 +11,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Product>SteelSeries Indicator</Product>
     <Description>Taskbar battery indicator for the SteelSeries Arctis Nova 5</Description>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <UpdateRepo>dashibo/ArctisNova5_BT_Widget</UpdateRepo>
     <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
     <!-- lightweight: no server/concurrent GC, small memory footprint -->

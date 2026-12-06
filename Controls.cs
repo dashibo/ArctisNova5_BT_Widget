@@ -53,7 +53,7 @@ internal sealed class PillButton : Control
 internal sealed class PressableAccessible(Control owner, Action press) : Control.ControlAccessibleObject(owner)
 {
     public override string DefaultAction => "Press";
-    public override void DoDefaultAction() { if (owner.Enabled) press(); }
+    public override void DoDefaultAction() { if (Owner?.Enabled == true) press(); }
 }
 
 /// <summary>"Support me on Ko-fi" button in Ko-fi style (blue, cup with heart).</summary>

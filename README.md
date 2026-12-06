@@ -48,6 +48,8 @@ Settings live in `%APPDATA%\SteelSeriesIndicator` and can be deleted as well.
 Updates are **off by default**. Enable *Check GitHub for updates once a day* in the settings, or press *Check now*.
 When a new version is out, you get a notification; after you confirm, the matching EXE is downloaded from
 the GitHub release, checked against its SHA-256 checksum and swapped in, and the app restarts.
+You can also simply run a newer setup: it detects the installed version, closes the running widget,
+updates it (settings and autostart choice are kept) and starts it again. Installing an older version asks first.
 The check only calls the public GitHub API (`api.github.com/repos/dashibo/ArctisNova5_BT_Widget/releases/latest`) and sends nothing about you.
 
 ## Colors (default “Traffic light”)

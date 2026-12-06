@@ -21,12 +21,15 @@ internal static class Program
         // Started again (e.g. from the Start menu) while running → the running instance opens its settings
         using var showSettings = new EventWaitHandle(false, EventResetMode.AutoReset, "SteelSeriesIndicator.ShowSettings");
         if (!first) { AllowSetForegroundWindow(-1); showSettings.Set(); return; }
+        // The setup and uninstaller signal this to close the app cleanly before replacing / removing it
+        using var exitSignal = new EventWaitHandle(false, EventResetMode.ManualReset, "SteelSeriesIndicator.Exit");
+        exitSignal.Reset();
 
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         var app = new AppController();
-        app.ListenForShowSettings(showSettings);
+        app.ListenForSignals(showSettings, exitSignal);
         if (args.Contains("--test-popup")) app.ShowAlarm(app.Settings, test: true);
         Application.Run(app);
     }

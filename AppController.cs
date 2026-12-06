@@ -199,8 +199,19 @@ internal sealed class AppController : ApplicationContext
 
     public void ShowSettingsLater() => ui.BeginInvoke(ShowSettings);
 
-    public void ListenForShowSettings(EventWaitHandle signal) =>
-        new Thread(() => { while (signal.WaitOne()) if (!ui.IsDisposed) ui.BeginInvoke(ShowSettings); }) { IsBackground = true }.Start();
+    /// Signals from other processes: a second start opens the settings, the setup asks the app to exit.
+    public void ListenForSignals(EventWaitHandle showSettings, EventWaitHandle exit) =>
+        new Thread(() =>
+        {
+            var handles = new WaitHandle[] { showSettings, exit };
+            while (true)
+            {
+                int i = WaitHandle.WaitAny(handles);
+                if (ui.IsDisposed) return;
+                if (i == 1) { ui.BeginInvoke(ExitThread); return; }
+                ui.BeginInvoke(ShowSettings);
+            }
+        }) { IsBackground = true }.Start();
 
     public void ApplySettings(Settings s)
     {
