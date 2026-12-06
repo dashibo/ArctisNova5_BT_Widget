@@ -16,6 +16,7 @@ internal sealed class AppController : ApplicationContext
     readonly TaskbarWidget widget;
     readonly System.Windows.Forms.Timer layoutTimer = new() { Interval = 1500 };
     readonly System.Windows.Forms.Timer pulseTimer = new() { Interval = 650 };
+    readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 15_000 };   // first check shortly after start, then every 30 min
     readonly System.Threading.Timer pollTimer;
     int polling;
     bool pulseDim;
@@ -24,6 +25,11 @@ internal sealed class AppController : ApplicationContext
     AlarmPopup popup;
     bool alarmArmed = true;
     DateTime nextReminder = DateTime.MaxValue;
+
+    public ReleaseInfo AvailableUpdate { get; private set; }
+    readonly ToolStripMenuItem miUpdate = new() { Available = false };
+    Version notifiedVersion;
+    bool restoreTrayAfterBalloon;
 
     public AppController()
     {
@@ -46,6 +52,11 @@ internal sealed class AppController : ApplicationContext
         layoutTimer.Tick += (_, _) => UpdateWidgetVisibility();
         layoutTimer.Start();
         pulseTimer.Tick += (_, _) => { pulseDim = !pulseDim; widget.Render(); };
+        updateTimer.Tick += (_, _) => { updateTimer.Interval = 30 * 60_000; _ = AutoCheckUpdatesAsync(); };
+        updateTimer.Start();
+        miUpdate.Click += (_, _) => OfferUpdate(null);
+        tray.BalloonTipClicked += (_, _) => { RestoreTray(); OfferUpdate(null); };
+        tray.BalloonTipClosed += (_, _) => RestoreTray();
 
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
@@ -114,7 +125,9 @@ internal sealed class AppController : ApplicationContext
     void BuildMenu()
     {
         menu.Items.Clear();
+        UpdateMenuItem();
         menu.Items.Add(miHeader);
+        menu.Items.Add(miUpdate);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(L.T("Jetzt aktualisieren", "Refresh now"), null, (_, _) => PollNow());
         menu.Items.Add(L.T("Einstellungen …", "Settings …"), null, (_, _) => ShowSettings());
@@ -186,10 +199,14 @@ internal sealed class AppController : ApplicationContext
 
     public void ShowSettingsLater() => ui.BeginInvoke(ShowSettings);
 
+    public void ListenForShowSettings(EventWaitHandle signal) =>
+        new Thread(() => { while (signal.WaitOne()) if (!ui.IsDisposed) ui.BeginInvoke(ShowSettings); }) { IsBackground = true }.Start();
+
     public void ApplySettings(Settings s)
     {
         bool alarmChanged = s.AlarmAt != Settings.AlarmAt || s.AlarmEnabled != Settings.AlarmEnabled;
         bool langChanged = s.Language != Settings.Language;
+        s.LastUpdateCheck = Settings.LastUpdateCheck;   // may have changed while the form was open
         Settings = s;
         if (langChanged) { L.Init(s.Language); BuildMenu(); }
         s.Save();
@@ -198,6 +215,67 @@ internal sealed class AppController : ApplicationContext
         pollTimer.Change(0, s.PollSeconds * 1000);
         UpdateWidgetVisibility();
         RefreshVisuals();
+    }
+
+    // ------------------------------------------------------------------ Updates
+
+    /// Asks GitHub for the latest release; remembers it if it is newer. Null if there is no release yet.
+    public async Task<ReleaseInfo> CheckUpdatesAsync()
+    {
+        var rel = await Updater.LatestAsync();
+        Settings.LastUpdateCheck = DateTime.Now;
+        Settings.Save();
+        AvailableUpdate = rel != null && Releases.IsNewer(rel.Version, Updater.Current) ? rel : null;
+        UpdateMenuItem();
+        return rel;
+    }
+
+    async Task AutoCheckUpdatesAsync()
+    {
+        var s = Settings;
+        if (!s.CheckUpdates || (s.LastUpdateCheck is { } last && DateTime.Now - last < TimeSpan.FromHours(20))) return;
+        try { await CheckUpdatesAsync(); } catch { return; }   // offline etc.: try again next time
+        if (AvailableUpdate is { } rel && rel.Version != notifiedVersion)
+        {
+            notifiedVersion = rel.Version;
+            if (!tray.Visible) { restoreTrayAfterBalloon = true; tray.Visible = true; }
+            tray.ShowBalloonTip(15_000, L.T($"Update verfügbar: Version {VersionText(rel)}", $"Update available: version {VersionText(rel)}"),
+                L.T("Klicken zum Installieren.", "Click to install."), ToolTipIcon.Info);
+        }
+    }
+
+    void RestoreTray()
+    {
+        if (!restoreTrayAfterBalloon) return;
+        restoreTrayAfterBalloon = false;
+        tray.Visible = Settings.ShowTray;
+    }
+
+    static string VersionText(ReleaseInfo r) => $"{r.Version.Major}.{r.Version.Minor}.{r.Version.Build}";
+
+    void UpdateMenuItem()
+    {
+        miUpdate.Available = AvailableUpdate != null;
+        if (AvailableUpdate != null)
+        {
+            miUpdate.Text = L.T($"⬆  Update auf {VersionText(AvailableUpdate)} installieren …", $"⬆  Install update {VersionText(AvailableUpdate)} …");
+            miUpdate.ForeColor = Theme.DarkApps ? Color.FromArgb(0x60, 0xCD, 0xFF) : Color.FromArgb(0x00, 0x5F, 0xB8);
+        }
+    }
+
+    /// Confirm → download → restart. Owner: the settings window, if the offer comes from there.
+    public void OfferUpdate(IWin32Window owner)
+    {
+        if (AvailableUpdate is not { } rel) return;
+        if (!Updater.IsSingleFile)
+        {
+            Updater.OpenPage(rel.PageUrl);   // debug build: just show the release
+            return;
+        }
+        var exe = UpdateDialog.Run(owner, rel);
+        if (exe == null) return;
+        try { Updater.Restart(exe); } catch { }
+        ExitThread();
     }
 
     // ------------------------------------------------------------------ System events
@@ -223,6 +301,7 @@ internal sealed class AppController : ApplicationContext
         pollTimer.Dispose();
         layoutTimer.Dispose();
         pulseTimer.Dispose();
+        updateTimer.Dispose();
         widget.Dispose();
         tray.Visible = false;
         tray.Dispose();

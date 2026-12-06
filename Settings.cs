@@ -31,6 +31,10 @@ internal sealed class Settings
     public int PollSeconds { get; set; } = 30;
     public UiLanguage Language { get; set; } = UiLanguage.Auto;
 
+    // Updates (opt-in): ask GitHub at most every ~20 h
+    public bool CheckUpdates { get; set; } = false;
+    public DateTime? LastUpdateCheck { get; set; }
+
     public Settings Clone() => (Settings)MemberwiseClone();
 
     static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SteelSeriesIndicator");

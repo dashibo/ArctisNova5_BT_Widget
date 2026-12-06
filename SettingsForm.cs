@@ -8,11 +8,11 @@ internal sealed class SettingsForm : Form
     readonly bool dark = Theme.DarkApps;
     readonly Color back, fore, sub, inputBack, accent;
 
-    CheckBox cbWidget, cbTray, cbPulse, cbAlarm, cbSound, cbAuto;
+    CheckBox cbWidget, cbTray, cbPulse, cbAlarm, cbSound, cbAuto, cbUpdates;
     ComboBox cmbSide, cmbScheme, cmbLang;
     const int W = 560;   // content width
     NumericUpDown numOffset, numYellow, numOrange, numRed, numAlarm, numRepeat, numPoll;
-    Label lblStatus, lblRaw, lblSchemeHint;
+    Label lblStatus, lblRaw, lblSchemeHint, lblUpdate;
     FlowLayoutPanel rowThresholds;
     PreviewPanel preview;
 
@@ -107,6 +107,12 @@ internal sealed class SettingsForm : Form
         root.Controls.Add(Row(Lbl("Sprache / Language:"), cmbLang));
         cbAuto = Check(L.T("Mit Windows starten", "Start with Windows"));
         root.Controls.Add(cbAuto);
+        cbUpdates = Check(L.T("Einmal täglich auf GitHub nach Updates suchen", "Check GitHub for updates once a day"));
+        root.Controls.Add(cbUpdates);
+        var btnCheck = Button(L.T("Jetzt prüfen", "Check now"), 130, false);
+        lblUpdate = new Label { AutoSize = true, ForeColor = sub, Margin = new Padding(10, 12, 0, 0) };
+        btnCheck.Click += async (_, _) => await CheckNow(btnCheck);
+        root.Controls.Add(Row(btnCheck, lblUpdate));
         lblRaw = new Label { AutoSize = true, ForeColor = sub, Font = new Font("Cascadia Mono", 8.25f), Margin = new Padding(1, 8, 0, 0) };
         root.Controls.Add(lblRaw);
 
@@ -172,6 +178,8 @@ internal sealed class SettingsForm : Form
         numPoll.Value = Math.Clamp(s.PollSeconds, 5, 600);
         cmbLang.SelectedIndex = (int)s.Language;
         cbAuto.Checked = Settings.Autostart;
+        cbUpdates.Checked = s.CheckUpdates;
+        ShowUpdateState();
         OnChanged();
     }
 
@@ -193,6 +201,7 @@ internal sealed class SettingsForm : Form
         s.RepeatMinutes = (int)numRepeat.Value;
         s.PollSeconds = (int)numPoll.Value;
         s.Language = (UiLanguage)Math.Max(0, cmbLang.SelectedIndex);
+        s.CheckUpdates = cbUpdates.Checked;
         return s;
     }
 
@@ -203,6 +212,33 @@ internal sealed class SettingsForm : Form
         app.ApplySettings(Read());
         Close();
         if (langChanged) app.ShowSettingsLater();   // reopen in the new language
+    }
+
+    void ShowUpdateState()
+    {
+        string text = $"Version {Updater.CurrentText}";
+        if (app.AvailableUpdate is { } r) text += L.T($"  ·  Update {r.Version.Major}.{r.Version.Minor}.{r.Version.Build} verfügbar", $"  ·  update {r.Version.Major}.{r.Version.Minor}.{r.Version.Build} available");
+        else if (app.Settings.LastUpdateCheck is { } t) text += L.T($"  ·  zuletzt geprüft {t:dd.MM. HH:mm}", $"  ·  last checked {t:MMM d, HH:mm}");
+        lblUpdate.Text = text;
+    }
+
+    async Task CheckNow(Control button)
+    {
+        button.Enabled = false;
+        lblUpdate.Text = L.T("Prüfe …", "Checking …");
+        try
+        {
+            var rel = await app.CheckUpdatesAsync();
+            if (IsDisposed) return;
+            if (app.AvailableUpdate != null) { ShowUpdateState(); app.OfferUpdate(this); }
+            else if (rel == null) lblUpdate.Text = L.T("Noch kein Release veröffentlicht.", "No release published yet.");
+            else lblUpdate.Text = L.T($"Du hast die neueste Version ({Updater.CurrentText}).", $"You have the latest version ({Updater.CurrentText}).");
+        }
+        catch (Exception ex)
+        {
+            if (!IsDisposed) lblUpdate.Text = L.T("Prüfung fehlgeschlagen: ", "Check failed: ") + ex.Message;
+        }
+        finally { if (!IsDisposed) button.Enabled = true; }
     }
 
     public void UpdateStatus(HeadsetStatus st)

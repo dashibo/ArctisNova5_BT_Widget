@@ -18,7 +18,11 @@ internal sealed class PillButton : Control
                  ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
         Cursor = Cursors.Hand;
         TabStop = true;
+        AccessibleRole = AccessibleRole.PushButton;
     }
+
+    // Screen readers / UI Automation can press the button
+    protected override AccessibleObject CreateAccessibilityInstance() => new PressableAccessible(this, () => OnClick(EventArgs.Empty));
 
     protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { hover = down = false; Invalidate(); base.OnMouseLeave(e); }
@@ -45,6 +49,13 @@ internal sealed class PillButton : Control
     }
 }
 
+/// <summary>Accessibility for the custom buttons: role "button", default action clicks.</summary>
+internal sealed class PressableAccessible(Control owner, Action press) : Control.ControlAccessibleObject(owner)
+{
+    public override string DefaultAction => "Press";
+    public override void DoDefaultAction() { if (owner.Enabled) press(); }
+}
+
 /// <summary>"Support me on Ko-fi" button in Ko-fi style (blue, cup with heart).</summary>
 internal sealed class KofiButton : Control
 {
@@ -57,9 +68,12 @@ internal sealed class KofiButton : Control
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         Cursor = Cursors.Hand;
         Text = L.T("Unterstütze mich auf Ko-fi", "Support me on Ko-fi");
+        AccessibleRole = AccessibleRole.PushButton;
         tip.SetToolTip(this, L.KofiUrl);
         Click += (_, _) => L.OpenKofi();
     }
+
+    protected override AccessibleObject CreateAccessibilityInstance() => new PressableAccessible(this, () => OnClick(EventArgs.Empty));
 
     protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }

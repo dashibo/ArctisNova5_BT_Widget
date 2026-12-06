@@ -11,7 +11,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Product>SteelSeries Indicator</Product>
     <Description>Taskbar battery indicator for the SteelSeries Arctis Nova 5</Description>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
+    <UpdateRepo>dashibo/ArctisNova5_BT_Widget</UpdateRepo>
     <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
     <!-- lightweight: no server/concurrent GC, small memory footprint -->
     <ServerGarbageCollection>false</ServerGarbageCollection>
@@ -22,6 +23,17 @@
   <PropertyGroup Condition="Exists('app.ico')">
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- the repo to update from and the build flavor, read by Updater -->
+    <AssemblyMetadata Include="UpdateRepo" Value="$(UpdateRepo)" />
+    <AssemblyMetadata Include="SelfContained" Value="$(SelfContained)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="tests/**" />
+    <None Remove="tests/**;installer/**" />
+  </ItemGroup>
 
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />

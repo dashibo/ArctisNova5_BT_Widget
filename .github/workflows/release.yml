@@ -24,11 +24,15 @@ jobs:
           $v = "${{ github.ref_name }}".TrimStart('v') -replace '[-+].*$', ''
           "version=$v" >> $env:GITHUB_OUTPUT
 
+      - name: Tests
+        run: dotnet test tests/SteelSeriesIndicator.Tests -c Release
+
       - name: Build (framework-dependent, small)
         run: >
           dotnet publish SteelSeriesIndicator.csproj -c Release -r win-x64 --self-contained false
           -p:PublishSingleFile=true -p:DebugType=none
           -p:Version=${{ steps.version.outputs.version }}
+          -p:UpdateRepo=${{ github.repository }}
           -o out/fd
 
       - name: Build (self-contained, standalone)
@@ -37,7 +41,18 @@ jobs:
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
           -p:DebugType=none
           -p:Version=${{ steps.version.outputs.version }}
+          -p:UpdateRepo=${{ github.repository }}
           -o out/sc
+
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $find = { Get-ChildItem "${env:ProgramFiles(x86)}", $env:ProgramFiles -Filter ISCC.exe -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName }
+          $iscc = & $find
+          if (-not $iscc) { choco install innosetup -y --no-progress | Out-Null; $iscc = & $find }
+          if (-not $iscc) { throw "Inno Setup compiler not found" }
+          & $iscc /Q "/DAppVersion=${{ steps.version.outputs.version }}" "/DSourceExe=..\out\fd\SteelSeriesIndicator.exe" installer\SteelSeriesIndicator.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Collect assets and checksums
         shell: pwsh
@@ -53,12 +68,14 @@ jobs:
           $lines -join "`n" | Out-File -Encoding ascii -NoNewline dist/SHA256SUMS.txt
           Get-ChildItem dist | Format-Table Name, Length
 
+      # Asset names are a contract with the in-app updater: never rename them.
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: >
           gh release create "${{ github.ref_name }}"
+          dist/SteelSeriesIndicator-Setup.exe dist/SteelSeriesIndicator-Setup.exe.sha256
           dist/SteelSeriesIndicator.exe dist/SteelSeriesIndicator.exe.sha256
           dist/SteelSeriesIndicator-standalone.exe dist/SteelSeriesIndicator-standalone.exe.sha256
           dist/SHA256SUMS.txt

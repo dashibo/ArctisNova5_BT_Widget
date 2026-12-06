@@ -17,21 +17,38 @@ The app is available in English and German (it follows the Windows language or c
 - Color-coded levels, configurable thresholds and three color schemes
 - Charge-alert popup at a chosen percentage, with optional sound and reminders
 - Optional tray icon with the percentage
-- Lightweight: single small EXE, no installer, no SteelSeries GG required
+- Optional update check: once a day via GitHub Releases, verified with SHA-256, installed only after you confirm
+- Lightweight: one small EXE (~11 MB RAM), no SteelSeries GG required
 
-## Download
-Grab the latest EXE from **[Releases](https://github.com/dashibo/ArctisNova5_BT_Widget/releases/latest)**:
+## Download & install
+Get the latest version from **[Releases](https://github.com/dashibo/ArctisNova5_BT_Widget/releases/latest)**:
 
-- `SteelSeriesIndicator.exe` – tiny (~0.3 MB), needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
-- `SteelSeriesIndicator-standalone.exe` – larger, runs without any runtime
+| File | |
+|---|---|
+| **`SteelSeriesIndicator-Setup.exe`** | **Recommended.** Installs per user (no admin rights), adds a Start menu entry, optional autostart and an uninstall entry. Installs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) from Microsoft if it is missing. |
+| `SteelSeriesIndicator.exe` | Portable, tiny (~0.3 MB), needs the .NET 10 Desktop Runtime. |
+| `SteelSeriesIndicator-standalone.exe` | Portable, larger (~50 MB), runs without any runtime. |
 
-No installer: put the EXE in a permanent folder, start it and enable “Start with Windows” in the settings.
+**Setup:** run it, choose *Start with Windows*, done.
+**Portable:** put the EXE in a permanent folder, start it and enable *Start with Windows* in the settings.
+
 The USB dongle of the headset must be plugged in.
 Windows SmartScreen may warn because the EXE is not code-signed → *More info* → *Run anyway*.
+
+**Uninstall:** *Settings → Apps → SteelSeries Indicator* (setup), or exit the widget and delete the EXE (portable).
+Settings live in `%APPDATA%\SteelSeriesIndicator` and can be deleted as well.
 
 ## Usage
 - **Left-click** the widget or tray icon → settings
 - **Right-click** → menu (refresh, settings, Ko-fi, exit)
+- Starting the app again (e.g. from the Start menu) while it runs opens the settings
+- The app follows the Windows language (English or German); change it under *Settings → Language*
+
+## Updates
+Updates are **off by default**. Enable *Check GitHub for updates once a day* in the settings, or press *Check now*.
+When a new version is out, you get a notification; after you confirm, the matching EXE is downloaded from
+the GitHub release, checked against its SHA-256 checksum and swapped in, and the app restarts.
+The check only calls the public GitHub API (`api.github.com/repos/dashibo/ArctisNova5_BT_Widget/releases/latest`) and sends nothing about you.
 
 ## Colors (default “Traffic light”)
 | Battery | Color |
@@ -50,9 +67,11 @@ Settings are stored in `%APPDATA%\SteelSeriesIndicator\settings.json`.
 
 ## Build
 ```
-dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist
+dotnet test tests/SteelSeriesIndicator.Tests
+dotnet publish SteelSeriesIndicator.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out/fd
+ISCC /DAppVersion=1.1.0 installer\SteelSeriesIndicator.iss   # optional: setup (Inno Setup 6)
 ```
-Releases are built by GitHub Actions: pushing a tag `vX.Y.Z` publishes both EXEs with SHA-256 checksums.
+Releases are built by GitHub Actions: pushing a tag `vX.Y.Z` runs the tests and publishes the setup and both EXEs with SHA-256 checksums.
 
 ## Support
 If you like the tool, you can buy me a coffee: **https://ko-fi.com/devnull53891** ☕
