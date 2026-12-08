@@ -66,6 +66,8 @@ Optional: orange as an intermediate step, “Gradient” (smooth) or “Subtle�
 Reads the USB base station directly via HID (interface 3, usage page 0xFFC0, request `00 B0`):
 byte 1 = `02` → headset off, byte 3 = battery %, byte 4 = `01` → charging.
 Settings are stored in `%APPDATA%\SteelSeriesIndicator\settings.json`.
+*Start with Windows* is a per-user Task Scheduler task (`\SteelSeriesIndicator`, runs at sign-in, no admin rights);
+the registry Run entry used before 1.3.0 is migrated automatically, because Windows does not start it reliably on every system.
 
 ## Build
 ```

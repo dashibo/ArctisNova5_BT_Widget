@@ -15,6 +15,14 @@ internal static class Program
             return;
         }
 
+        // Used by the setup / uninstaller: "--autostart on|off" sets "Start with Windows" and exits
+        int ai = Array.IndexOf(args, "--autostart");
+        if (ai >= 0 && ai + 1 < args.Length)
+        {
+            try { Autostart.Enabled = args[ai + 1] == "on"; } catch { Environment.ExitCode = 1; }
+            return;
+        }
+
         Updater.Startup(args);   // after a self-update: wait for the old process, remove the old EXE
 
         using var mutex = new Mutex(true, "SteelSeriesIndicator.SingleInstance", out bool first);
@@ -29,6 +37,7 @@ internal static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         var app = new AppController();
+        ThreadPool.QueueUserWorkItem(_ => Autostart.MigrateRunKey());   // Run key (before 1.3.0) → logon task
         app.ListenForSignals(showSettings, exitSignal);
         if (args.Contains("--test-popup")) app.ShowAlarm(app.Settings, test: true);
         Application.Run(app);

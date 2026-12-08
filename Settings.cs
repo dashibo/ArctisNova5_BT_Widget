@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.Win32;
 
 namespace SteelSeriesIndicator;
 
@@ -61,20 +60,5 @@ internal sealed class Settings
     {
         try { Directory.CreateDirectory(Dir); File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json)); }
         catch { }
-    }
-
-    // ---- Autostart (HKCU\...\Run) ----
-    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string RunName = "SteelSeriesIndicator";
-
-    public static bool Autostart
-    {
-        get { using var k = Registry.CurrentUser.OpenSubKey(RunKey); return k?.GetValue(RunName) != null; }
-        set
-        {
-            using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (value) k.SetValue(RunName, $"\"{Environment.ProcessPath}\"");
-            else k.DeleteValue(RunName, false);
-        }
     }
 }

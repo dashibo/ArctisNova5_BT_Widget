@@ -97,15 +97,19 @@ Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "{#ExeName}"; Flags: ignorev
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#ExeName}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#ExeName}"; Tasks: desktopicon
 
-[Registry]
-; Same value the app's own "Start with Windows" option uses
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "SteelSeriesIndicator"; ValueData: """{app}\{#ExeName}"""; Tasks: autostart
-
 [Run]
+; "Start with Windows" = a per-user logon task, created by the app itself (same code as its own option).
+; Fresh install: if chosen. Update: only to migrate an old Run entry (before 1.3.0) – an autostart the
+; user switched off in the app since must stay off.
+Filename: "{app}\{#ExeName}"; Parameters: "--autostart on"; Flags: runhidden waituntilterminated; Check: AutostartWanted
 ; Update: the app was running before → start it again (also in silent mode, e.g. winget upgrade)
 Filename: "{app}\{#ExeName}"; Flags: nowait; Check: AppWasRunning
 ; Fresh install: offer to start it on the last page
 Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Check: not AppWasRunning
+
+[UninstallRun]
+; remove the logon task (and an old Run entry) while the EXE is still there
+Filename: "{app}\{#ExeName}"; Parameters: "--autostart off"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveAutostart"
 
 [UninstallDelete]
 ; left behind by the app's self-update
@@ -177,6 +181,17 @@ end;
 function AppWasRunning: Boolean;
 begin
   Result := WasRunning;
+end;
+
+function AutostartWanted: Boolean;
+var
+  Value: String;
+begin
+  if IsUpdate then
+    Result := RegQueryStringValue(HKCU, RunKey, 'SteelSeriesIndicator', Value)
+              and (Pos(Lowercase(ExpandConstant('{app}')), Lowercase(Value)) > 0)
+  else
+    Result := WizardIsTaskSelected('autostart');
 end;
 
 // ---------------------------------------------------------------- running app

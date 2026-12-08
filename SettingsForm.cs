@@ -177,7 +177,7 @@ internal sealed class SettingsForm : Form
         numRepeat.Value = Math.Clamp(s.RepeatMinutes, 0, 240);
         numPoll.Value = Math.Clamp(s.PollSeconds, 5, 600);
         cmbLang.SelectedIndex = (int)s.Language;
-        cbAuto.Checked = Settings.Autostart;
+        cbAuto.Checked = Autostart.Enabled;
         cbUpdates.Checked = s.CheckUpdates;
         ShowUpdateState();
         OnChanged();
@@ -207,7 +207,7 @@ internal sealed class SettingsForm : Form
 
     void Save()
     {
-        try { Settings.Autostart = cbAuto.Checked; } catch { }
+        try { if (cbAuto.Checked != Autostart.Enabled) Autostart.Enabled = cbAuto.Checked; } catch { }
         bool langChanged = Read().Language != app.Settings.Language;
         app.ApplySettings(Read());
         Close();
