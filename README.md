@@ -40,7 +40,7 @@ Settings live in `%APPDATA%\SteelSeriesIndicator` and can be deleted as well.
 
 ## Usage
 - **Left-click** the widget or tray icon → settings
-- **Right-click** → menu (refresh, settings, Ko-fi, exit)
+- **Right-click** → menu: refresh battery status, settings, check for updates, Ko-fi, version, exit
 - Starting the app again (e.g. from the Start menu) while it runs opens the settings
 - The app follows the Windows language (English or German); change it under *Settings → Language*
 

@@ -129,12 +129,14 @@ internal sealed class AppController : ApplicationContext
         menu.Items.Add(miHeader);
         menu.Items.Add(miUpdate);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(L.T("Jetzt aktualisieren", "Refresh now"), null, (_, _) => PollNow());
+        menu.Items.Add(L.T("Akkustand neu abfragen", "Refresh battery status"), null, (_, _) => PollNow());
         menu.Items.Add(L.T("Einstellungen …", "Settings …"), null, (_, _) => ShowSettings());
+        menu.Items.Add(L.T("Nach Updates suchen …", "Check for updates …"), null, async (_, _) => await CheckUpdatesFromMenu());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem(L.T("♥  Unterstützen auf Ko-fi", "♥  Support me on Ko-fi"), null, (_, _) => L.OpenKofi())
         { ForeColor = Color.FromArgb(0xFF, 0x5E, 0x5B) });
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem($"SteelSeries Indicator {Updater.CurrentText}") { Enabled = false });
         menu.Items.Add(L.T("Beenden", "Exit"), null, (_, _) => ExitThread());
         ApplyMenuTheme();
     }
@@ -272,6 +274,27 @@ internal sealed class AppController : ApplicationContext
             miUpdate.Text = L.T($"⬆  Update auf {VersionText(AvailableUpdate)} installieren …", $"⬆  Install update {VersionText(AvailableUpdate)} …");
             miUpdate.ForeColor = Theme.DarkApps ? Color.FromArgb(0x60, 0xCD, 0xFF) : Color.FromArgb(0x00, 0x5F, 0xB8);
         }
+    }
+
+    /// "Check for updates" in the menu: offer the update, or say that this is the latest version.
+    async Task CheckUpdatesFromMenu()
+    {
+        string error = null;
+        ReleaseInfo rel = null;
+        try { rel = await CheckUpdatesAsync(); }
+        catch (Exception ex) { error = ex.Message; }
+        if (AvailableUpdate != null) { OfferUpdate(null); return; }
+        var page = new TaskDialogPage
+        {
+            Caption = "SteelSeries Indicator",
+            Heading = error != null ? L.T("Prüfung fehlgeschlagen", "Check failed")
+                    : rel == null ? L.T("Noch kein Release veröffentlicht", "No release published yet")
+                    : L.T("Du hast die neueste Version", "You have the latest version"),
+            Text = error ?? $"Version {Updater.CurrentText}",
+            Icon = error != null ? TaskDialogIcon.Warning : TaskDialogIcon.Information,
+            Buttons = { TaskDialogButton.OK },
+        };
+        TaskDialog.ShowDialog(page, TaskDialogStartupLocation.CenterScreen);
     }
 
     /// Confirm → download → restart. Owner: the settings window, if the offer comes from there.
